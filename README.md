@@ -84,6 +84,10 @@ Mosaic is open so people can take it further. Some directions that would make it
 
 Have an idea or found a bug? [Open an issue](https://github.com/toddkedwards/mosaic/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) to send a change.
 
+## Support Mosaic
+
+Mosaic is free and stays free. If it saves you time, you can [sponsor it on GitHub](https://github.com/sponsors/toddkedwards). Sponsorship pays for the Apple developer account that signs the Mac download.
+
 ## License
 
 MIT. Use it, change it, build on it, sell what you make with it. See [LICENSE](LICENSE).
