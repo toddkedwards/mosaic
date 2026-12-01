@@ -1,0 +1,37 @@
+name: Mosaic
+options:
+  bundleIdPrefix: com.toddkedwards
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
+targets:
+  Mosaic:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+      # The web engine ships verbatim as a folder reference -> Resources/engine/.
+      # Rebuilds pick up edits to ../engine automatically.
+      - path: ../engine
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.toddkedwards.mosaic
+        PRODUCT_NAME: Mosaic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Mosaic
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Todd K. Edwards"
+        # Spoken Practice: talk to the AI persona; recognition runs on-device.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Mosaic uses the microphone so you can speak your replies in Practice scenarios."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Mosaic transcribes your spoken Practice replies on this Mac."
+        CODE_SIGN_ENTITLEMENTS: Sources/Mosaic.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        COMBINE_HIDPI_IMAGES: YES
