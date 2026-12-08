@@ -4,6 +4,8 @@
 
 Mosaic runs as a Mac app or in any browser. It has no accounts, no subscription, and no build step. Your courses are plain `.mosaic` files you own.
 
+Mosaic is part of [Pedagrade](https://pedagrade.com), tools for instructional designers. Website: [pedagrade.com/mosaic](https://pedagrade.com/mosaic/)
+
 ## What it does
 
 - **Build it on a canvas.** Text, shapes, images, buttons, audio and a timeline, with interaction presets (tabs, accordion, click-to-reveal, hotspots, branching scenarios) that are ordinary editable elements, not black boxes.
@@ -94,4 +96,4 @@ Mosaic is free and stays free. If it saves you time, you can [sponsor it on GitH
 
 MIT. Use it, change it, build on it, sell what you make with it. See [LICENSE](LICENSE).
 
-Mosaic was started by Todd K. Edwards, an instructional designer, at [Black Beacon Studios](https://blackbeaconstudios.net).
+Mosaic was started by Todd K. Edwards, an instructional designer. It's part of [Pedagrade](https://pedagrade.com), made by Black Beacon Studios.
