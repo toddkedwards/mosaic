@@ -27,6 +27,7 @@
     </div>
 
     <input id="title" class="toolbar__title" value="Untitled course" aria-label="Course title">
+    <span id="save-status" class="save-status" role="status" aria-live="polite" hidden></span>
     <span id="mode-label" class="mode-label" hidden>Editing</span>
 
     <div class="toolbar__view" role="group" aria-label="View">
@@ -36,7 +37,7 @@
       <button class="tbtn tbtn--ghost" id="brand" data-icon="palette" title="Brand kit" aria-label="Brand kit"></button>
       <button class="tbtn tbtn--ghost" id="variables" data-icon="variable" title="Variables" aria-label="Variables"></button>
       <button class="tbtn tbtn--ghost" id="course-settings" data-icon="settings" title="Course settings (language, passing score…)" aria-label="Course settings"></button>
-      <button class="tbtn tbtn--ghost" id="a11y" data-icon="a11y" title="Accessibility check" aria-label="Accessibility check"></button>
+      <button class="tbtn tbtn--ghost" id="a11y" data-icon="a11y" title="Course check: accessibility and objectives" aria-label="Course check"></button>
     </div>
     <div class="toolbar__sep"></div>
     <button class="btn btn--icon" id="play" data-icon="play"><span id="play-label">Preview</span></button>
@@ -54,7 +55,7 @@
       <main id="stage-wrap" class="stage-wrap">
         <div id="preview-flag" class="preview-flag">Preview — click Edit to make changes</div>
         <div class="stage-sizer"><div id="stage" class="stage"></div></div>
-        <section id="audit" class="audit" hidden aria-label="Accessibility issues"></section>
+        <section id="audit" class="audit" hidden aria-label="Course check results"></section>
       </main>
       <!-- Floating canvas zoom (Keynote/Figma-style, bottom-left of the canvas) -->
       <div class="canvas-zoom" role="group" aria-label="Canvas zoom">
@@ -279,7 +280,7 @@
       }
       function saveMosaic() {
         if (native()) { window.MosaicNative.saveMosaic(); return; }
-        editor.exportJSON();
+        editor.saveToFile();
       }
       document.getElementById("share").addEventListener("click", function () {
         showMenu(this, [
@@ -542,6 +543,14 @@
           } catch (e) { nativePost({ type: "error", message: "Could not open file: " + e.message }); }
         },
         newCourse: function () { editor.newCourse(true); },
+        // The Mac app links the course to a file after Open / Save As. Name is
+        // base64 UTF-8; empty unlinks. From then on, edits auto-save to it.
+        setDocumentName: function (b64) {
+          var name = b64 ? decodeURIComponent(escape(window.atob(b64))) : "";
+          editor.setFile(name ? { kind: "native", name: name } : null);
+        },
+        fileWritten: function (ok, message) { editor.fileWritten(!!ok, message || ""); },
+        flushFile: function () { if (editor._file && editor._filePending) editor.writeFile(); },
         // Door 2 doc-input: native NSOpenPanel picked + extracted a source doc.
         sourcePicked: function (nameB64, textB64) {
           try {

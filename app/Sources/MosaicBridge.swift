@@ -17,6 +17,8 @@ final class MosaicBridge: NSObject, ObservableObject, WKScriptMessageHandler {
 
 
     private static let mosaicType = UTType(filenameExtension: "mosaic") ?? .json
+    /// The file this course is linked to (after Open or Save). Edits auto-save here.
+    private var documentURL: URL?
 
     // MARK: - Launch splash window
 
@@ -123,6 +125,31 @@ final class MosaicBridge: NSObject, ObservableObject, WKScriptMessageHandler {
 
     func newCourse() {
         webView?.evaluateJavaScript("MosaicNative.newCourse()")
+        linkDocument(nil)
+    }
+
+    /// Link the editor to a file (or unlink with nil) and tell the web side, which
+    /// shows "Saved" and starts sending auto-save writes.
+    private func linkDocument(_ url: URL?) {
+        documentURL = url
+        let b64 = url.map { Data($0.lastPathComponent.utf8).base64EncodedString() } ?? ""
+        webView?.evaluateJavaScript("MosaicNative.setDocumentName && MosaicNative.setDocumentName('\(b64)')")
+        withWindow { win in
+            win.representedURL = url
+            if let url { NSDocumentController.shared.noteNewRecentDocumentURL(url) }
+        }
+    }
+
+    /// Write course JSON to the linked file, atomically, and report back to the editor.
+    private func writeLinked(_ data: Data) {
+        guard let url = documentURL else { return }
+        do {
+            try data.write(to: url, options: .atomic)
+            webView?.evaluateJavaScript("MosaicNative.fileWritten && MosaicNative.fileWritten(true)")
+        } catch {
+            let msg = Data(error.localizedDescription.utf8).base64EncodedString()
+            webView?.evaluateJavaScript("MosaicNative.fileWritten && MosaicNative.fileWritten(false, decodeURIComponent(escape(atob('\(msg)'))))")
+        }
     }
 
     func openDocument() {
@@ -135,6 +162,7 @@ final class MosaicBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         do {
             let b64 = try Data(contentsOf: url).base64EncodedString()
             webView?.evaluateJavaScript("MosaicNative.loadCourseB64('\(b64)')")
+            linkDocument(url)
         } catch {
             presentError("Couldn’t read \(url.lastPathComponent): \(error.localizedDescription)")
         }
@@ -170,17 +198,21 @@ final class MosaicBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         webView?.evaluateJavaScript("MosaicNative.sourcePicked('\(nameB64)','\(textB64)')")
     }
 
-    func saveDocument() {
-        // Pull the current course JSON out of the editor, then save it.
+    /// Save: write to the linked file if there is one. Save As (asNew), or a
+    /// course that was never saved, asks where, then links to that file.
+    func saveDocument(asNew: Bool = false) {
         webView?.evaluateJavaScript("MosaicNative.getCourseJSON()") { [weak self] result, _ in
             guard let self else { return }
             guard let json = result as? String, let data = json.data(using: .utf8) else {
                 self.presentError("Couldn’t read the course from the editor.")
                 return
             }
+            if !asNew, self.documentURL != nil { self.writeLinked(data); return }
             // Name the file after the course title so saves are recognizable
             // (e.g. "phishing-awareness.mosaic", not a generic "course.mosaic").
-            self.saveData(data, suggestedName: Self.courseFileName(fromJSON: json), contentType: Self.mosaicType)
+            if let url = self.saveData(data, suggestedName: Self.courseFileName(fromJSON: json), contentType: Self.mosaicType) {
+                self.linkDocument(url)
+            }
         }
     }
 
@@ -217,7 +249,10 @@ final class MosaicBridge: NSObject, ObservableObject, WKScriptMessageHandler {
         // next File ▸ New / Open. Instead close the course and return to the snug
         // launch splash, keeping everything alive.
         enterSplash()
+        // Write any pending change to the linked file before unlinking it.
+        webView?.evaluateJavaScript("MosaicNative.flushFile && MosaicNative.flushFile()")
         webView?.evaluateJavaScript("MosaicNative.closeToWelcome()")
+        linkDocument(nil)
     }
 
     // MARK: - Window delegate (intercept the red close button)
@@ -471,10 +506,9 @@ final class MosaicBridge: NSObject, ObservableObject, WKScriptMessageHandler {
                 saveData(data, suggestedName: name, contentType: .zip)
             }
         case "saveMosaic":
-            if let json = body["json"] as? String, let data = json.data(using: .utf8) {
-                let name = (body["filename"] as? String) ?? "course.mosaic"
-                saveData(data, suggestedName: name, contentType: Self.mosaicType)
-            }
+            saveDocument()
+        case "autosave":
+            if let json = body["json"] as? String, let data = json.data(using: .utf8) { writeLinked(data) }
         case "ttsVoices":
             sendVoices()
         case "ttsSynthesize":
@@ -592,13 +626,14 @@ final class MosaicBridge: NSObject, ObservableObject, WKScriptMessageHandler {
 
     // MARK: - Helpers
 
-    private func saveData(_ data: Data, suggestedName: String, contentType: UTType) {
+    @discardableResult
+    private func saveData(_ data: Data, suggestedName: String, contentType: UTType) -> URL? {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [contentType]
         panel.nameFieldStringValue = suggestedName
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try data.write(to: url) }
-        catch { presentError("Couldn’t save: \(error.localizedDescription)") }
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        do { try data.write(to: url, options: .atomic); return url }
+        catch { presentError("Couldn’t save: \(error.localizedDescription)"); return nil }
     }
 
     private func presentError(_ message: String) {

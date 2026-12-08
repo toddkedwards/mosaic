@@ -10,8 +10,11 @@ Mosaic runs as a Mac app or in any browser. It has no accounts, no subscription,
 - **Or describe it.** Describe a course, or drop in a document, and AI drafts an editable course: objectives, content slides, a quiz and a practice role-play. Then you refine it on the canvas.
 - **Practice Mode.** Learners talk to an AI character (an upset customer, a phishing caller, an employee getting hard feedback) and get a pass or fail against your rubric. On the Mac, learners can speak their replies.
 - **Quizzes.** Single and multiple choice, true/false, fill in the blank, matching, and drag and drop. Choices shuffle for each learner.
-- **Export.** SCORM 1.2, SCORM 2004, xAPI (Tin Can), or a plain web build. Packages report completion, pass or fail, and score, and they resume where the learner left off. xAPI packages also send an "answered" statement for each question, with an activity ID that stays the same when you edit and re-export.
-- **Accessibility check.** Flags common problems before you export.
+- **Objectives.** List the course's learning objectives and link each question to the one it tests. AI-drafted courses come with this filled in.
+- **Export.** SCORM 1.2, SCORM 2004, xAPI (Tin Can), or a plain web build. Packages report completion, pass or fail, and score, and they resume where the learner left off. Each answer is reported too: SCORM packages record it as an interaction, and xAPI packages send an "answered" statement, both naming the objective it tests. SCORM packages also report a score for each objective. Question IDs stay the same when you edit and re-export, so reports keep lining up.
+- **Course check.** Before you export, it flags accessibility problems (contrast, missing alt text, headings, narration or video with no transcript, vague button labels) and objectives with no question testing them.
+- **Transcripts.** Add a transcript to narration or video, and learners can open it under the slide. Narration made from a script uses the script.
+- **Auto-save.** Once a course is opened from or saved to a `.mosaic` file, every change is written back to that file. This works in the Mac app and in Chrome or Edge.
 
 ## Download
 
@@ -73,12 +76,11 @@ The canvas you edit, the preview, and the exported course all use the same rende
 
 Mosaic is open so people can take it further. Some directions that would make it better:
 
-- Auto-save straight to the `.mosaic` file, not just the browser
 - Change a slide's layout after you create it
 - Grade quizzes in Preview, not only in the exported player
 - Video elements, a media library, and master slides
 - A course that interviews the learner first and adapts
-- xAPI reports that show where learners get stuck
+- A built-in report that reads the LRS and shows which objectives learners miss
 - cmi5 export
 - Windows and Linux desktop shells around the same engine
 

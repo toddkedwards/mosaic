@@ -32,9 +32,9 @@ struct MosaicApp: App {
                     .keyboardShortcut("w", modifiers: .command)
             }
             CommandGroup(replacing: .saveItem) {
-                Button("Save…") { bridge.saveDocument() }
+                Button("Save") { bridge.saveDocument() }
                     .keyboardShortcut("s", modifiers: .command)
-                Button("Save As…") { bridge.saveDocument() }
+                Button("Save As…") { bridge.saveDocument(asNew: true) }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
                 Button("Export SCORM…") { bridge.exportSCORM() }
                     .keyboardShortcut("e", modifiers: [.command, .shift])

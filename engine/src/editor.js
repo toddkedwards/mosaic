@@ -117,6 +117,81 @@
     try { localStorage.setItem(STORAGE_KEY, this._lean(Model.serialize(this.course))); } catch (e) {}
     this._persistMedia();
     this.pushRecent(); // keep the welcome screen's recents list fresh (throttled)
+    this._scheduleFileSave();
+  };
+
+  // --- Auto-save to the .mosaic file -----------------------------------------
+  // Once a course is linked to a file (opened from it, or saved to it), every
+  // change is written back to that file a moment later. The localStorage draft
+  // above stays as a crash net. Two kinds of link:
+  //   native: the Mac app holds the file URL; we post the JSON and it writes.
+  //   handle: a File System Access handle (Chrome/Edge in a browser).
+  var FILE_SAVE_DELAY = 1200;
+  Editor.prototype.setFile = function (file) {
+    this._file = file && file.name ? file : null;
+    clearTimeout(this._fileTimer);
+    this._filePending = false;
+    this._fileStatus(this._file ? "saved" : "none");
+  };
+  Editor.prototype._scheduleFileSave = function () {
+    if (!this._file) return;
+    var self = this;
+    clearTimeout(this._fileTimer);
+    this._fileStatus("pending");
+    this._filePending = true;
+    this._fileTimer = setTimeout(function () { self.writeFile(); }, FILE_SAVE_DELAY);
+  };
+  // Write now. Resolves true when the bytes are on disk (native confirms later
+  // through fileWritten, so it resolves once the message is handed over).
+  Editor.prototype.writeFile = function () {
+    var f = this._file, self = this;
+    clearTimeout(this._fileTimer);
+    this._filePending = false;
+    if (!f) return Promise.resolve(false);
+    var json = Model.serialize(this.course);
+    this._fileStatus("saving");
+    if (f.kind === "native") {
+      try { global.webkit.messageHandlers.mosaic.postMessage({ type: "autosave", json: json }); }
+      catch (e) { this._fileStatus("error", e.message); return Promise.resolve(false); }
+      return Promise.resolve(true);
+    }
+    return f.handle.createWritable()
+      .then(function (w) { return w.write(json).then(function () { return w.close(); }); })
+      .then(function () { if (self._file === f) self._fileStatus("saved"); return true; })
+      .catch(function (e) { if (self._file === f) self._fileStatus("error", e.message); return false; });
+  };
+  // Native reports back after it writes (ok=false carries the reason).
+  Editor.prototype.fileWritten = function (ok, message) {
+    if (!this._file) return;
+    this._fileStatus(ok ? "saved" : "error", message);
+  };
+  Editor.prototype._fileStatus = function (state, message) {
+    var el = document.getElementById("save-status");
+    if (!el) return;
+    var name = this._file ? this._file.name : "";
+    el.hidden = state === "none";
+    el.dataset.state = state;
+    el.textContent = state === "saving" || state === "pending" ? "Saving…"
+      : state === "error" ? "Not saved"
+      : state === "saved" ? "Saved" : "";
+    el.title = state === "error" ? "Couldn’t save to " + name + (message ? ": " + message : "") + ". Your draft is kept in Mosaic; try Save again."
+      : name ? "Changes save automatically to " + name : "";
+  };
+  // Browser Save: pick a file once (where the browser allows it), then auto-save
+  // to it. Browsers without the File System Access API fall back to a download.
+  Editor.prototype.saveToFile = function (forceNew) {
+    var self = this;
+    this.save();
+    if (this._file && !forceNew) return this.writeFile();
+    if (typeof global.showSaveFilePicker !== "function") { this.exportJSON(); return Promise.resolve(false); }
+    var suggested = (this.course.title || "course").replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "course";
+    return global.showSaveFilePicker({
+      suggestedName: suggested + ".mosaic",
+      types: [{ description: "Mosaic course", accept: { "application/json": [".mosaic", ".json"] } }]
+    }).then(function (handle) {
+      self.setFile({ kind: "handle", name: handle.name, handle: handle });
+      return self.writeFile();
+    }).catch(function (e) { if (e && e.name !== "AbortError") global.alert("Couldn’t save: " + e.message); return false; });
   };
   // save() commits a change: record the pre-change snapshot for undo, then persist.
   Editor.prototype.save = function () {
@@ -1015,6 +1090,13 @@
       return control;
     }
     function head(t) { var h = document.createElement("div"); h.className = "insp__type"; h.textContent = t; box.appendChild(h); return h; }
+    function transcriptField(target) {
+      var ta = document.createElement("textarea");
+      ta.id = "insp-transcript"; ta.rows = 5; ta.value = target.transcript || "";
+      ta.placeholder = "What's said (and any sounds that matter). Learners can open it in the player.";
+      ta.addEventListener("input", function () { self.setField("transcript", this.value, false); });
+      field("Transcript", ta);
+    }
     // Font-size combobox: click to pick a preset OR type any value (datalist).
     function sizeInput(value, fallback, onChange) {
       var DL_ID = "mosaic-fontsizes";
@@ -1459,13 +1541,24 @@
       field("Corner radius", vrad);
       opacityField(field, el, self);
 
+      // Transcript: shown to learners under a "Transcript" button in the player,
+      // so people who can't hear the audio get the same content (WCAG 1.2.1/1.2.2).
+      transcriptField(el);
+
+    } else if (el.type === "audio") {
+      var aname = document.createElement("input");
+      aname.type = "text"; aname.value = el.name || "";
+      aname.addEventListener("input", function () { self.setField("name", this.value, false); });
+      field("Name", aname);
+      transcriptField(el);
+
     } else if (el.type === "roleplay") {
       // Practice Mode authoring: define the AI persona, scenario, goal, rubric.
       var rpNote = document.createElement("p");
       rpNote.className = "insp__hint";
       rpNote.textContent = global.MosaicAI && global.MosaicAI.usingMock()
         ? "Demo mode (no AI set up): runs a scripted persona so you can try it offline. Add a Claude key or a local model in Settings."
-        : "Live AI persona (claude-opus-4-8).";
+        : "Live AI persona, using the AI you set up in Settings.";
       box.appendChild(rpNote);
 
       function rpArea(label, prop, ph) {
@@ -1723,6 +1816,24 @@
       pts.type = "number"; pts.min = "0"; pts.max = "1000"; pts.value = el.points;
       pts.addEventListener("change", function () { el.points = parseInt(this.value, 10) || 0; self.save(); });
       field("Points", pts);
+
+      // Which course objective this question measures (Course ▸ Course Settings).
+      var objs = self.course.objectives || [];
+      var objSel = document.createElement("select");
+      objSel.id = "insp-objective";
+      var none = document.createElement("option"); none.value = "";
+      none.textContent = objs.length ? "None" : "Add objectives in Course Settings";
+      objSel.appendChild(none);
+      objs.forEach(function (o, i) {
+        var op = document.createElement("option"); op.value = o.id;
+        var t = (o.text || "").trim() || "(empty)";
+        op.textContent = (i + 1) + ". " + (t.length > 48 ? t.slice(0, 47) + "…" : t);
+        if (el.objectiveId === o.id) op.selected = true;
+        objSel.appendChild(op);
+      });
+      objSel.disabled = !objs.length;
+      objSel.addEventListener("change", function () { el.objectiveId = this.value || null; self.save(); });
+      field("Tests objective", objSel);
 
       var fbC = document.createElement("input");
       fbC.type = "text"; fbC.value = el.feedbackCorrect || ""; fbC.placeholder = "Shown when correct (optional)";
@@ -2024,7 +2135,7 @@
     head.className = "audit__head";
     var nSlides = this.course.slides.length;
     var across = " across " + nSlides + " slide" + (nSlides === 1 ? "" : "s");
-    head.textContent = (issues.length ? ("Accessibility: " + issues.length + " issue" + (issues.length === 1 ? "" : "s")) : "Accessibility: all clear ✓") + across;
+    head.textContent = (issues.length ? ("Course check: " + issues.length + " issue" + (issues.length === 1 ? "" : "s")) : "Course check: all clear ✓") + across;
     panel.appendChild(head);
 
     var self = this;
@@ -2213,6 +2324,7 @@
         name: (name || "Narration").replace(/\.[^.]+$/, "")
       });
       if (narrationKind) el.narration = narrationKind;
+      if (self._pendingTranscript) { el.transcript = self._pendingTranscript; self._pendingTranscript = null; }
       self.slide().elements.push(el);
       self.slide().duration = dur; // snap the slide length to the narration
       // Auto-scale: extend the slide's visual elements to the new length
@@ -2770,6 +2882,7 @@
 
   Editor.prototype.newCourse = function (skipConfirm) {
     if (!skipConfirm && !global.confirm("Start a new course? This clears the current draft.")) return;
+    this.setFile(null);
     this.dismissWelcome();
     this.course = this.starterCourse();
     this.slideIndex = 0;
@@ -2781,6 +2894,7 @@
 
   // Load a course from a .mosaic JSON string (used by the native shell's Open).
   Editor.prototype.loadCourse = function (json) {
+    this.setFile(null);
     this.dismissWelcome();
     this.course = Model.deserialize(json);
     this.slideIndex = 0;
@@ -3082,8 +3196,16 @@
       if (nm.length > 32) nm = nm.slice(0, 31).trim() + "…";
       slides.push(slide(nm || ("Slide " + (i + 2)), contentElements(s)));
     });
+    // The "Learning objectives" slide's bullets become the course's objectives,
+    // and each quiz question links to the one it tests (the AI gives an index).
+    var objSlide = (spec.slides || []).filter(function (s) {
+      return s.type === "content" && /objective/i.test(s.heading || "") && s.bullets && s.bullets.length;
+    })[0];
+    var objectives = objSlide ? objSlide.bullets.map(function (b) { return { id: Model.uid("obj"), text: String(b).trim() }; }).filter(function (o) { return o.text; }) : [];
     (spec.quiz || []).forEach(function (q, i) {
       var o = { kind: q.kind || "single", prompt: q.prompt || "Question?", x: 120, y: 92, w: 720, h: 340 };
+      var oi = typeof q.objective === "number" ? q.objective : parseInt(q.objective, 10);
+      if (objectives[oi]) o.objectiveId = objectives[oi].id;
       if (o.kind === "multiple") { o.choices = q.choices || ["A", "B"]; o.answerIndices = Array.isArray(q.answer) ? q.answer : [q.answer || 0]; }
       else if (o.kind === "truefalse") { o.answerIndex = (typeof q.answer === "number") ? q.answer : 0; }
       else { o.choices = q.choices || ["A", "B"]; o.answerIndex = (typeof q.answer === "number") ? q.answer : 0; }
@@ -3113,7 +3235,7 @@
       ]));
     }
     if (!slides.length) slides.push(slide("Slide 1", []));
-    var course = Model.makeCourse({ title: spec.title || "Generated course", slides: slides });
+    var course = Model.makeCourse({ title: spec.title || "Generated course", slides: slides, objectives: objectives });
     course.variables = vars;
     // Carry the active brand kit into the generated course (style packs flow
     // through generation; without this the new course reverts to defaults).
@@ -3431,11 +3553,85 @@
     req.addEventListener("change", function () { c.requireAnswers = this.checked; self.save(); });
     field("Require answering questions before advancing", req, true);
 
+    // Learning objectives: each question can point at one (Properties ▸ Tests
+    // objective). The course check flags gaps, and xAPI reports group by them.
+    var objHead = document.createElement("div"); objHead.className = "insp__label settings__subhead";
+    objHead.textContent = "Learning objectives";
+    wrap.appendChild(objHead);
+    var objList = document.createElement("div"); objList.className = "objectives";
+    wrap.appendChild(objList);
+    function renderObjectives() {
+      objList.innerHTML = "";
+      c.objectives.forEach(function (o, i) {
+        var row = document.createElement("div"); row.className = "objectives__row";
+        var inp = document.createElement("input"); inp.type = "text"; inp.value = o.text;
+        inp.id = "objective-" + o.id;
+        inp.placeholder = "Start with an action verb, e.g. Identify the signs of…";
+        inp.setAttribute("aria-label", "Objective " + (i + 1));
+        inp.addEventListener("input", function () { o.text = this.value; self.save(); });
+        var del = document.createElement("button"); del.type = "button"; del.className = "btn btn--danger";
+        del.textContent = "Remove"; del.setAttribute("aria-label", "Remove objective " + (i + 1));
+        del.addEventListener("click", function () {
+          c.objectives.splice(i, 1);
+          self.eachQuestion(function (q) { if (q.objectiveId === o.id) q.objectiveId = null; });
+          self.save(); renderObjectives(); self.renderInspector && self.renderInspector();
+        });
+        row.appendChild(inp); row.appendChild(del); objList.appendChild(row);
+      });
+      var actions = document.createElement("div"); actions.className = "objectives__actions";
+      var add = document.createElement("button"); add.type = "button"; add.className = "btn";
+      add.textContent = "Add objective";
+      add.addEventListener("click", function () {
+        var o = { id: Model.uid("obj"), text: "" };
+        c.objectives.push(o); self.save(); renderObjectives();
+        var el = document.getElementById("objective-" + o.id); if (el) el.focus();
+      });
+      actions.appendChild(add);
+      var fromSlide = c.objectives.length ? [] : self.objectivesFromSlides();
+      if (fromSlide.length) {
+        var imp = document.createElement("button"); imp.type = "button"; imp.className = "btn";
+        imp.textContent = "Use the " + fromSlide.length + " from your objectives slide";
+        imp.addEventListener("click", function () {
+          c.objectives = fromSlide.map(function (t) { return { id: Model.uid("obj"), text: t }; });
+          self.save(); renderObjectives();
+        });
+        actions.appendChild(imp);
+      }
+      objList.appendChild(actions);
+    }
+    renderObjectives();
+
     var note = document.createElement("p"); note.className = "insp__hint";
-    note.textContent = "These apply to the whole course (and the published output).";
+    note.textContent = "These apply to the whole course (and the published output). Link each question to the objective it tests in its Properties.";
     wrap.appendChild(note);
 
     this.openModal("Course settings", wrap);
+  };
+
+  // Every question element in the course, with its slide index.
+  Editor.prototype.eachQuestion = function (fn) {
+    this.course.slides.forEach(function (s, si) {
+      (s.elements || []).forEach(function (e) { if (e.type === "question") fn(e, si); });
+    });
+  };
+
+  // Bullet lines from a slide named like "Learning objectives", for courses
+  // made before objectives were their own list.
+  Editor.prototype.objectivesFromSlides = function () {
+    var out = [];
+    this.course.slides.some(function (s) {
+      var named = /objective/i.test(s.name || "") || (s.elements || []).some(function (e) { return e.type === "text" && /^heading/.test(e.role || "") && /objective/i.test(e.text || ""); });
+      if (!named) return false;
+      (s.elements || []).forEach(function (e) {
+        if (e.type !== "text") return;
+        String(e.text || "").split("\n").forEach(function (line) {
+          var m = line.match(/^\s*(?:[•\-\*✓✔]|\d+[.)])\s+(.+)$/);
+          if (m && m[1].trim()) out.push(m[1].trim());
+        });
+      });
+      return out.length > 0;
+    });
+    return out;
   };
 
   // --- Recents (localStorage snapshots, so they reopen without file paths) ---
@@ -3463,6 +3659,19 @@
     // picked file). Native reads the file and calls back via MosaicNative.loadCourseB64.
     if (global.webkit && global.webkit.messageHandlers && global.webkit.messageHandlers.mosaic) {
       try { global.webkit.messageHandlers.mosaic.postMessage({ type: "openDocument" }); return; } catch (e) {}
+    }
+    // Chrome/Edge: open with a file handle so later changes save back to the file.
+    if (typeof global.showOpenFilePicker === "function") {
+      global.showOpenFilePicker({ types: [{ description: "Mosaic course", accept: { "application/json": [".mosaic", ".json"] } }] })
+        .then(function (handles) {
+          var h = handles[0];
+          return h.getFile().then(function (f) { return f.text(); }).then(function (text) {
+            self.loadCourse(text);
+            self.setFile({ kind: "handle", name: h.name, handle: h });
+          });
+        })
+        .catch(function (e) { if (e && e.name !== "AbortError") global.alert("Couldn’t open: " + e.message); });
+      return;
     }
     var input = document.createElement("input");
     input.type = "file"; input.accept = ".mosaic,.json,application/json";
@@ -3579,6 +3788,7 @@
       gen.disabled = true; gen.textContent = "Generating…"; hint.textContent = "";
       // Safety: if nothing comes back, re-enable so the user can retry.
       var timer = setTimeout(function () { gen.disabled = false; gen.textContent = "Generate narration"; hint.textContent = "That took too long — try again or a shorter script."; }, 20000);
+      self._pendingTranscript = text; // the script becomes the clip's transcript
       window.MosaicNative._narrationCb = function () { clearTimeout(timer); modal.close(); };
       window.MosaicNative.synthesize(text, voiceSel.value || null);
     });

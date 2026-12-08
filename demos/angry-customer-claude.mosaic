@@ -118,10 +118,10 @@
           "w": 720,
           "h": 28,
           "text": "REFRAME THE ANGER",
-          "role": "body",
+          "role": "heading2",
           "fontFamily": "system",
           "fontSize": 15,
-          "color": "#3b6ef5",
+          "color": "#3869e9",
           "align": "center",
           "bold": true,
           "italic": false,
@@ -457,7 +457,8 @@
           "animMs": 450,
           "animEase": "smooth",
           "animDelay": 0,
-          "loop": "none"
+          "loop": "none",
+          "objectiveId": "obj-demo-1"
         }
       ]
     },
@@ -534,7 +535,8 @@
           "animMs": 450,
           "animEase": "smooth",
           "animDelay": 0,
-          "loop": "none"
+          "loop": "none",
+          "objectiveId": "obj-demo-2"
         }
       ]
     },
@@ -604,7 +606,8 @@
           "animMs": 450,
           "animEase": "smooth",
           "animDelay": 0,
-          "loop": "none"
+          "loop": "none",
+          "objectiveId": "obj-demo-3"
         }
       ]
     },
@@ -823,6 +826,20 @@
           "states": {}
         }
       ]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "obj-demo-1",
+      "text": "Respond to a venting customer by listening before you try to solve anything"
+    },
+    {
+      "id": "obj-demo-2",
+      "text": "Choose phrases that calm a customer instead of inflaming them"
+    },
+    {
+      "id": "obj-demo-3",
+      "text": "Explain why a customer who complains is worth keeping"
     }
   ]
 }

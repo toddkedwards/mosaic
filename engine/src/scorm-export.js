@@ -113,6 +113,19 @@
     return out;
   }
 
+  // Objectives are activities too (statements name them in context.grouping).
+  // Must match objectiveActivityId in runtime/scorm.js.
+  function objectiveActivities(course, lang) {
+    var base = activityId(course);
+    return (course.objectives || []).filter(function (o) { return o && o.id && String(o.text || "").trim(); }).map(function (o) {
+      var name = xmlEscape(String(o.text).slice(0, 200));
+      return '    <activity id="' + xmlEscape(base + "/objective/" + o.id) + '" type="http://adlnet.gov/expapi/activities/objective">\n' +
+        '      <name lang="' + lang + '">' + name + '</name>\n' +
+        '      <description lang="' + lang + '">' + name + '</description>\n' +
+        '    </activity>\n';
+    }).join("");
+  }
+
   function buildTincan(course) {
     var title = xmlEscape(course.title || "Mosaic Course"), lang = course.lang || "en";
     return '<?xml version="1.0" encoding="UTF-8"?>\n' +
@@ -124,6 +137,7 @@
       '      <launch lang="' + lang + '">index.html</launch>\n' +
       '    </activity>\n' +
       questionActivities(course, lang) +
+      objectiveActivities(course, lang) +
       '  </activities>\n' +
       '</tincan>\n';
   }

@@ -128,6 +128,49 @@
     return { definition: d, response: resp };
   }
 
+  function courseObjectives() { var c = global.MOSAIC_COURSE; return (c && Array.isArray(c.objectives)) ? c.objectives : []; }
+  function objectiveFor(q) {
+    if (!q || !q.objectiveId) return null;
+    return courseObjectives().filter(function (o) { return o.id === q.objectiveId; })[0] || null;
+  }
+  function objectiveActivityId(base, oid) { return base + "/objective/" + oid; }
+
+  // SCORM interaction records (cmi.interactions.n), one per submitted answer.
+  // 2004 uses the same response format as xAPI; 1.2 is older and stricter:
+  // single-character choice ids, "t"/"f", and "wrong" instead of "incorrect".
+  function scormId(s) { return String(s).replace(/[^A-Za-z0-9_\-]/g, "_").slice(0, 250); }
+  function ch12(i) { return i < 10 ? String(i) : String.fromCharCode(87 + i); } // 0-9, then a-z
+  function response12(q, r) {
+    var kind = q.kind || "single";
+    if (kind === "truefalse") return r.selected === 0 ? "t" : r.selected === 1 ? "f" : "";
+    if (kind === "single") return r.selected == null ? "" : ch12(r.selected);
+    if (kind === "multiple") return (r.selected || []).slice().sort(function (a, b) { return a - b; }).map(ch12).join(",");
+    if (kind === "fill") return String(r.text || "").slice(0, 255);
+    if (kind === "matching") { var m = r.matches || {}; return Object.keys(m).filter(function (k) { return m[k] !== "" && m[k] != null; }).map(function (k) { return ch12(+k) + "." + ch12(+m[k]); }).join(","); }
+    if (kind === "dragdrop") { var p = r.placement || {}; return Object.keys(p).map(function (k) { return ch12(+k) + "." + ch12(+p[k]); }).join(","); }
+    return "";
+  }
+  var interactionCount = null, objectiveIndex = null;
+  function nextInteraction(self) {
+    if (interactionCount == null) interactionCount = parseInt(self.getValue("cmi.interactions._count"), 10) || 0;
+    return interactionCount++;
+  }
+  // cmi.objectives.n is keyed by position; find or add the slot for an objective.
+  function objectiveSlot(self, oid) {
+    if (!objectiveIndex) {
+      objectiveIndex = {};
+      var n = parseInt(self.getValue("cmi.objectives._count"), 10) || 0;
+      for (var i = 0; i < n; i++) objectiveIndex[self.getValue("cmi.objectives." + i + ".id")] = i;
+    }
+    var key = scormId(oid);
+    if (objectiveIndex[key] == null) {
+      var next = 0; for (var k in objectiveIndex) next = Math.max(next, objectiveIndex[k] + 1);
+      objectiveIndex[key] = next;
+      self.setValue("cmi.objectives." + next + ".id", key);
+    }
+    return objectiveIndex[key];
+  }
+
   var pending = { raw: null, min: 0, max: 100 };
 
   var Scorm = {
@@ -176,21 +219,75 @@
       }
     },
 
-    // Called once each time the learner submits a question. xAPI only; SCORM
-    // packages keep reporting the course score and status as before.
+    // Called once each time the learner submits a question. xAPI gets an
+    // "answered" statement; SCORM gets a cmi.interactions record. Both name the
+    // objective the question tests, when the author linked one.
     answer: function (q, r, correct) {
-      if (!connected || mode !== "xapi" || !q || !q.id) return false;
-      var it = interaction(q, r || {});
-      var st = {
-        actor: xapi.actor,
-        verb: { id: "http://adlnet.gov/expapi/verbs/answered", display: { "en-US": "answered" } },
-        object: { id: questionActivityId(xapi.activityId, q.id), objectType: "Activity", definition: it.definition },
-        result: { success: !!correct, response: it.response },
-        context: { contextActivities: { parent: [{ id: xapi.activityId, objectType: "Activity" }] } }
-      };
-      if (xapi.registration) st.context.registration = xapi.registration;
-      xSend(st);
+      if (!connected || !q || !q.id) return false;
+      r = r || {};
+      var obj = objectiveFor(q);
+      if (mode === "xapi") {
+        var it = interaction(q, r);
+        var ctx = { contextActivities: { parent: [{ id: xapi.activityId, objectType: "Activity" }] } };
+        if (obj) ctx.contextActivities.grouping = [{
+          id: objectiveActivityId(xapi.activityId, obj.id), objectType: "Activity",
+          definition: { type: "http://adlnet.gov/expapi/activities/objective", name: langMap(obj.text) }
+        }];
+        var st = {
+          actor: xapi.actor,
+          verb: { id: "http://adlnet.gov/expapi/verbs/answered", display: { "en-US": "answered" } },
+          object: { id: questionActivityId(xapi.activityId, q.id), objectType: "Activity", definition: it.definition },
+          result: { success: !!correct, response: it.response },
+          context: ctx
+        };
+        if (xapi.registration) st.context.registration = xapi.registration;
+        xSend(st);
+        return true;
+      }
+      if (mode !== "12" && mode !== "2004") return false;
+      var n = nextInteraction(this), pre = "cmi.interactions." + n + ".";
+      var def = interaction(q, r).definition;
+      this.setValue(pre + "id", scormId(q.id));
+      this.setValue(pre + "type", def.interactionType === "other" ? (mode === "2004" ? "other" : "performance") : def.interactionType);
+      if (obj) this.setValue(pre + "objectives.0.id", scormId(obj.id));
+      if (mode === "2004") {
+        var x = interaction(q, r);
+        this.setValue(pre + "timestamp", new Date().toISOString().replace(/\.\d{3}Z$/, "Z"));
+        if (def.correctResponsesPattern && def.correctResponsesPattern[0] != null) this.setValue(pre + "correct_responses.0.pattern", def.correctResponsesPattern[0]);
+        this.setValue(pre + "learner_response", x.response);
+        this.setValue(pre + "result", correct ? "correct" : "incorrect");
+        if (q.prompt) this.setValue(pre + "description", String(q.prompt).slice(0, 250));
+      } else {
+        this.setValue(pre + "student_response", response12(q, r));
+        this.setValue(pre + "result", correct ? "correct" : "wrong");
+      }
+      this.commit();
       return true;
+    },
+
+    // Per-objective results, recomputed from every graded answer (resumed ones
+    // included): [{ id, correct, answered, total }]. SCORM only; xAPI reports
+    // carry the objective on each answered statement instead.
+    reportObjectives: function (list) {
+      if (!connected || (mode !== "12" && mode !== "2004") || !list || !list.length) return;
+      var self = this;
+      list.forEach(function (o) {
+        if (!o.total) return;
+        var i = objectiveSlot(self, o.id), pre = "cmi.objectives." + i + ".";
+        var raw = Math.round(100 * o.correct / o.total);
+        var done = o.answered >= o.total, ok = o.correct === o.total;
+        if (mode === "2004") {
+          self.setValue(pre + "score.scaled", (o.correct / o.total).toFixed(4));
+          self.setValue(pre + "score.raw", raw); self.setValue(pre + "score.min", 0); self.setValue(pre + "score.max", 100);
+          self.setValue(pre + "success_status", done ? (ok ? "passed" : "failed") : "unknown");
+          self.setValue(pre + "completion_status", done ? "completed" : "incomplete");
+          if (o.text) self.setValue(pre + "description", String(o.text).slice(0, 250));
+        } else {
+          self.setValue(pre + "score.raw", raw); self.setValue(pre + "score.min", 0); self.setValue(pre + "score.max", 100);
+          self.setValue(pre + "status", done ? (ok ? "passed" : "failed") : "incomplete");
+        }
+      });
+      this.commit();
     },
 
     // status: "passed" | "failed" | "completed" | "incomplete"

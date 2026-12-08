@@ -106,10 +106,38 @@
       });
     }
     updateNav();
+    updateTranscript(slide);
     setupPlayback(slide);
 
     if (booted) { live.textContent = label; wrap.focus(); }
     booted = true;
+  }
+
+  // --- transcripts ------------------------------------------------------------
+  // Narration and video transcripts sit in a collapsible bar above the nav, so
+  // learners who can't hear (or prefer to read) get the same content.
+  var transcriptBox = null;
+  function updateTranscript(slide) {
+    var parts = slide.elements.filter(function (e) {
+      return (e.type === "audio" || e.type === "video") && e.transcript && String(e.transcript).trim();
+    }).map(function (e) { return String(e.transcript).trim(); });
+    if (!transcriptBox) {
+      transcriptBox = document.createElement("details");
+      transcriptBox.className = "player__transcript";
+      var sum = document.createElement("summary"); sum.textContent = "Transcript";
+      transcriptBox.appendChild(sum);
+      var body = document.createElement("div"); body.className = "player__transcript-body";
+      transcriptBox.appendChild(body);
+      var nav = document.querySelector(".player__nav");
+      if (nav && nav.parentNode) nav.parentNode.insertBefore(transcriptBox, nav);
+    }
+    var bodyEl = transcriptBox.querySelector(".player__transcript-body");
+    bodyEl.innerHTML = "";
+    parts.join("\n\n").split(/\n{2,}/).forEach(function (para) {
+      var p = document.createElement("p"); p.textContent = para; bodyEl.appendChild(p);
+    });
+    transcriptBox.hidden = !parts.length;
+    if (!parts.length) transcriptBox.open = false;
   }
 
   // --- gated navigation -----------------------------------------------------
@@ -405,7 +433,25 @@
   function announceResult(q, r) { live.textContent = isCorrect(q, r) ? "Correct." : "Incorrect."; }
 
   // Send the answer to the LRS (xAPI packages only; a no-op otherwise).
-  function reportAnswer(q, r) { if (Scorm.answer) Scorm.answer(q, r, isCorrect(q, r)); }
+  function reportAnswer(q, r) {
+    if (Scorm.answer) Scorm.answer(q, r, isCorrect(q, r));
+    if (Scorm.reportObjectives && (course.objectives || []).length) Scorm.reportObjectives(objectiveSummary());
+  }
+  // How the learner is doing on each objective, from every graded answer so far.
+  function objectiveSummary() {
+    var byId = {};
+    (course.objectives || []).forEach(function (o) { byId[o.id] = { id: o.id, text: o.text, correct: 0, answered: 0, total: 0 }; });
+    course.slides.forEach(function (s) {
+      s.elements.forEach(function (e) {
+        var o = e.type === "question" && e.objectiveId && byId[e.objectiveId];
+        if (!o) return;
+        o.total++;
+        var r = responses[e.id];
+        if (r && r.graded) { o.answered++; if (isCorrect(e, r)) o.correct++; }
+      });
+    });
+    return Object.keys(byId).map(function (k) { return byId[k]; });
+  }
 
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }

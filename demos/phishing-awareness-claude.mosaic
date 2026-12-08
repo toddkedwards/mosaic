@@ -118,10 +118,10 @@
           "w": 720,
           "h": 28,
           "text": "THE CORE IDEA",
-          "role": "body",
+          "role": "heading2",
           "fontFamily": "system",
           "fontSize": 15,
-          "color": "#3b6ef5",
+          "color": "#3869e9",
           "align": "center",
           "bold": true,
           "italic": false,
@@ -186,7 +186,7 @@
           "w": 840,
           "h": 26,
           "text": "WHY IT MATTERS",
-          "role": "body",
+          "role": "heading2",
           "fontFamily": "system",
           "fontSize": 15,
           "color": "#5b6675",
@@ -491,7 +491,7 @@
           "role": "body",
           "fontFamily": "system",
           "fontSize": 15,
-          "color": "#9aa3b2",
+          "color": "#666c76",
           "align": "center",
           "bold": false,
           "italic": false,
@@ -637,7 +637,8 @@
           "animMs": 450,
           "animEase": "smooth",
           "animDelay": 0,
-          "loop": "none"
+          "loop": "none",
+          "objectiveId": "obj-demo-1"
         }
       ]
     },
@@ -715,7 +716,8 @@
           "animMs": 450,
           "animEase": "smooth",
           "animDelay": 0,
-          "loop": "none"
+          "loop": "none",
+          "objectiveId": "obj-demo-2"
         }
       ]
     },
@@ -785,7 +787,8 @@
           "animMs": 450,
           "animEase": "smooth",
           "animDelay": 0,
-          "loop": "none"
+          "loop": "none",
+          "objectiveId": "obj-demo-3"
         }
       ]
     },
@@ -1004,6 +1007,20 @@
           "states": {}
         }
       ]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "obj-demo-1",
+      "text": "Respond safely to an urgent email that asks you to click a link"
+    },
+    {
+      "id": "obj-demo-2",
+      "text": "Identify the common red flags of a phishing message"
+    },
+    {
+      "id": "obj-demo-3",
+      "text": "Refuse any request for your password, even one that seems to come from IT"
     }
   ]
 }

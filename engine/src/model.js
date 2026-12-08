@@ -97,6 +97,7 @@
       vloop: opts.vloop != null ? opts.vloop : false, // loop video PLAYBACK (distinct from anim `loop`)
       muted: opts.muted != null ? opts.muted : !!opts.autoplay, // autoplay needs muted
       alt: opts.alt || "",
+      transcript: opts.transcript || "", // captions/transcript text, shown in the player
       radius: opts.radius != null ? opts.radius : 8,
       opacity: opts.opacity != null ? opts.opacity : 1
     };
@@ -118,6 +119,7 @@
       h: opts.h != null ? opts.h : 320,
       prompt: opts.prompt != null ? opts.prompt : "Your question?",
       points: opts.points != null ? opts.points : 100,
+      objectiveId: opts.objectiveId || null, // which course objective this question tests
       feedbackCorrect: opts.feedbackCorrect || "",      // optional custom feedback
       feedbackIncorrect: opts.feedbackIncorrect || "",
       fontFamily: opts.fontFamily || "system",
@@ -177,6 +179,7 @@
       type: "audio",
       name: opts.name || "Narration",
       src: opts.src || "",
+      transcript: opts.transcript || "", // text alternative, shown in the player
       start: opts.start != null ? opts.start : 0,
       duration: opts.duration != null ? opts.duration : 0
     };
@@ -310,6 +313,9 @@
       // Course variables: [{ name, type:"number"|"text"|"boolean", value }].
       // Triggers can set them + branch on them; text shows them via {name} tokens.
       variables: opts.variables || [],
+      // Learning objectives: [{ id, text }]. Questions point at one by objectiveId,
+      // so reports and the course check can show what each question measures.
+      objectives: opts.objectives || [],
       // Brand kit: set once, reused by templates, new elements, and quick-swatches.
       brand: opts.brand || {
         accent: "#3b6ef5", ink: "#1c2430", body: "#5b6675", bg: "#ffffff",
@@ -332,6 +338,7 @@
     if (data.lang == null) data.lang = "en";
     if (data.passingScore == null) data.passingScore = 70;
     if (data.requireAnswers == null) data.requireAnswers = false;
+    if (!Array.isArray(data.objectives)) data.objectives = [];
     if (!data.stage) data.stage = { w: STAGE.w, h: STAGE.h };
     if (!data.brand) data.brand = makeCourse().brand;
     data.slides.forEach(function (s) {

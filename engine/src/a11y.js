@@ -48,6 +48,9 @@
   /** Minimum AA ratio for an element's text. */
   function aaThreshold(el) { return isLargeText(el) ? 3.0 : 4.5; }
 
+  // Button labels that don't say what happens (WCAG 2.4.6 / 2.4.9).
+  var VAGUE_LABEL = /^(click|click here|here|button|link|more|read more|learn more|go|ok|this|tap here|press here)[.!]?$/i;
+
   /**
    * Audit a whole course. Returns [{ slideIndex, slideName, elId, severity, message }].
    * severity: "error" (fails a real WCAG/standards need) | "warn" (likely problem).
@@ -57,6 +60,10 @@
     function add(slideIndex, slideName, elId, severity, message) {
       issues.push({ slideIndex: slideIndex, slideName: slideName, elId: elId, severity: severity, message: message });
     }
+
+    var objectives = Array.isArray(course.objectives) ? course.objectives : [];
+    var objById = {}, tested = {};
+    objectives.forEach(function (o) { objById[o.id] = o; });
 
     if (!course.lang || !String(course.lang).trim()) {
       add(-1, null, null, "error", "Course is missing a language (needed for screen readers).");
@@ -111,9 +118,40 @@
               add(i, name, el.id, "error", "Question has no valid correct answer marked.");
             }
           }
+          // Alignment: once a course has objectives, every question should say
+          // which one it measures (Properties ▸ Tests objective).
+          if (objectives.length) {
+            if (!el.objectiveId) add(i, name, el.id, "warn", "Question isn't linked to an objective.");
+            else if (!objById[el.objectiveId]) add(i, name, el.id, "warn", "Question is linked to an objective that was removed.");
+            else tested[el.objectiveId] = true;
+          }
+        } else if (el.type === "audio") {
+          if (el.src && !(el.transcript && String(el.transcript).trim())) {
+            add(i, name, el.id, "error", "Narration has no transcript (learners who can't hear it miss the content).");
+          }
+        } else if (el.type === "video") {
+          if (el.src && !el.muted && !(el.transcript && String(el.transcript).trim())) {
+            add(i, name, el.id, "warn", "Video has no transcript. Add one unless the video already has captions and nothing is only heard.");
+          }
+        } else if (el.type === "button") {
+          var lbl = String(el.label || "").trim();
+          if (!lbl) add(i, name, el.id, "error", "Button has no label (screen readers announce nothing).");
+          else if (VAGUE_LABEL.test(lbl)) add(i, name, el.id, "warn", "Button label “" + lbl + "” doesn't say what it does. Name the action or the destination.");
         }
       });
     });
+
+    // Objectives nothing tests, and courses with questions but no objectives.
+    var nQuestions = 0;
+    course.slides.forEach(function (s) { (s.elements || []).forEach(function (e) { if (e.type === "question") nQuestions++; }); });
+    objectives.forEach(function (o, n) {
+      var label = "Objective " + (n + 1);
+      if (!o.text || !String(o.text).trim()) add(-1, null, null, "warn", label + " is empty.");
+      else if (nQuestions && !tested[o.id]) add(-1, null, null, "warn", label + " has no question testing it: “" + String(o.text).slice(0, 48) + "”");
+    });
+    if (nQuestions && !objectives.length) {
+      add(-1, null, null, "warn", "Course has questions but no learning objectives. Add them in Course Settings to check that each one is tested.");
+    }
 
     return issues;
   }

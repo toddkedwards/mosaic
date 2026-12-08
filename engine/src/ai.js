@@ -247,14 +247,14 @@
       '    {"type":"title","heading":string,"subtitle":string},\n' +
       '    {"type":"content","heading":string,"body":string,"bullets":[string],"layout":string,"stat":{"value":string,"caption":string}}\n' +
       "  ],\n" +
-      '  "quiz": [ {"kind":"single"|"truefalse"|"multiple","prompt":string,"choices":[string],"answer": number | [number]} ],\n' +
+      '  "quiz": [ {"kind":"single"|"truefalse"|"multiple","prompt":string,"choices":[string],"answer": number | [number],"objective": number} ],\n' +
       '  "practice": {"title":string,"persona":string,"scenario":string,"objective":string,"rubric":string,"opening":string}\n' +
       "}\n" +
       "Rules — follow this SLIDE ORDER (real instructional-design structure):\n" +
       "  1. Exactly ONE 'title' slide (heading = course title; subtitle = a one-line framing/why-it-matters intro).\n" +
       "  2. A 'content' slide titled \"Learning objectives\", layout:'checklist'. Put the STEM once in 'body': \"By the end of this course, you'll be able to:\". Then 3-5 SMART objectives in 'bullets' — each one STARTS WITH a measurable action verb (Identify, Describe, Demonstrate, Respond, Document, Apply, Evaluate — never 'understand/know/be aware/learn about') and is specific and observable. Do NOT repeat the stem inside the bullets.\n" +
       "  3. Then 2-3 more 'content' slides that actually teach (heading + short body and/or 3-5 bullets). Keep bullets tight — about one line each (≤ 12 words); a short body is ≤ 2 sentences. Slides have limited room, so favor brevity over cramming.\n" +
-      "  4. 1-3 quiz questions that ask the learner to APPLY the skill (a short situation, then what to do), not recall a definition or an acronym. Each tests one of the objectives. Write answer choices of similar length, within about 20 characters of each other, so the right one doesn't stand out by being longest; every wrong choice is a mistake a real learner might make. No 'all of the above' or 'none of the above'. Never hint at the answer in the question.\n" +
+      "  4. 1-3 quiz questions that ask the learner to APPLY the skill (a short situation, then what to do), not recall a definition or an acronym. Each tests one of the objectives: set 'objective' to the 0-based index of that objective in the Learning objectives bullets. Write answer choices of similar length, within about 20 characters of each other, so the right one doesn't stand out by being longest; every wrong choice is a mistake a real learner might make. No 'all of the above' or 'none of the above'. Never hint at the answer in the question.\n" +
       "  5. ALWAYS a 'practice' role-play where an AI character lets the learner practice the skill " +
       "(persona = who the AI plays + how it reacts; opening = the AI's first line; rubric = plain-language PASS/FAIL criteria). The scenario and opening are what the learner sees: never point out the mistakes or red flags the learner is supposed to notice on their own.\n" +
       "answer = 0-based index (single/truefalse) or array of indices (multiple). Keep copy concise, concrete, and real.\n" +
@@ -309,8 +309,8 @@
         { type: "content", layout: "image-right", heading: "Putting it into practice", body: "Real skill shows up under pressure. In the scenario ahead, you'll apply " + topic + " to a realistic situation.", bullets: ["Stay calm and think first", "Apply the key ideas deliberately"] }
       ],
       quiz: [
-        { kind: "truefalse", prompt: "Practicing " + topic + " improves real-world performance.", choices: ["True", "False"], answer: 0 },
-        { kind: "single", prompt: "What's the best first move when applying " + topic + "?", choices: ["Rush in", "Pause and assess", "Ignore it", "Hand it off"], answer: 1 }
+        { kind: "truefalse", prompt: "Practicing " + topic + " improves real-world performance.", choices: ["True", "False"], answer: 0, objective: 0 },
+        { kind: "single", prompt: "What's the best first move when applying " + topic + "?", choices: ["Rush in", "Pause and assess", "Ignore it", "Hand it off"], answer: 1, objective: 2 }
       ],
       practice: {
         title: "Practice: " + T,

@@ -118,10 +118,10 @@
           "w": 720,
           "h": 28,
           "text": "WHY WE AVOID IT",
-          "role": "body",
+          "role": "heading2",
           "fontFamily": "system",
           "fontSize": 15,
-          "color": "#3b6ef5",
+          "color": "#3869e9",
           "align": "center",
           "bold": true,
           "italic": false,
@@ -365,7 +365,7 @@
           "role": "body",
           "fontFamily": "system",
           "fontSize": 15,
-          "color": "#9aa3b2",
+          "color": "#666c76",
           "align": "center",
           "bold": false,
           "italic": false,
@@ -511,7 +511,8 @@
           "animMs": 450,
           "animEase": "smooth",
           "animDelay": 0,
-          "loop": "none"
+          "loop": "none",
+          "objectiveId": "obj-demo-1"
         }
       ]
     },
@@ -588,7 +589,8 @@
           "animMs": 450,
           "animEase": "smooth",
           "animDelay": 0,
-          "loop": "none"
+          "loop": "none",
+          "objectiveId": "obj-demo-2"
         }
       ]
     },
@@ -658,7 +660,8 @@
           "animMs": 450,
           "animEase": "smooth",
           "animDelay": 0,
-          "loop": "none"
+          "loop": "none",
+          "objectiveId": "obj-demo-3"
         }
       ]
     },
@@ -877,6 +880,20 @@
           "states": {}
         }
       ]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "obj-demo-1",
+      "text": "Describe a behavior as an observed fact, using the SBI structure"
+    },
+    {
+      "id": "obj-demo-2",
+      "text": "Respond calmly when the other person gets defensive"
+    },
+    {
+      "id": "obj-demo-3",
+      "text": "Explain why putting off hard feedback makes it harder"
     }
   ]
 }
