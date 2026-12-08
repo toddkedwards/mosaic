@@ -98,6 +98,45 @@
   // Each question is its own activity: the course ID plus the question's ID
   // (made when the question is created, so it survives edits and re-exports).
   // Must match questionActivityId in runtime/scorm.js.
+  // Every cmi.interaction activity needs an interactionType, or LMSs such as
+  // SCORM Cloud refuse the whole package ("'null' is not a valid interaction
+  // type"). Types, choice IDs and answer patterns must match interaction() in
+  // runtime/scorm.js, which sends the same definitions in each statement.
+  function interactionXml(e, lang) {
+    var kind = e.kind || "single", type = "other", patterns = [], lists = [];
+    function comps(tag, arr) {
+      return '      <' + tag + '>\n' + arr.map(function (c) {
+        return '        <component>\n          <id>' + xmlEscape(c.id) + '</id>\n' +
+          '          <description lang="' + lang + '">' + xmlEscape(String(c.text == null ? "" : c.text).slice(0, 200)) + '</description>\n        </component>\n';
+      }).join("") + '      </' + tag + '>\n';
+    }
+    if (kind === "truefalse") {
+      type = "true-false"; patterns = [e.answerIndex === 0 ? "true" : "false"];
+    } else if (kind === "single" || kind === "multiple") {
+      type = "choice";
+      patterns = [(kind === "multiple" ? (e.answerIndices || []) : [e.answerIndex]).join("[,]")];
+      lists.push(comps("choices", (e.choices || []).map(function (c, i) { return { id: String(i), text: c }; })));
+    } else if (kind === "fill") {
+      type = "fill-in"; patterns = (e.answers || []).map(String);
+    } else if (kind === "matching") {
+      type = "matching";
+      patterns = [(e.pairs || []).map(function (p, i) { return "L" + i + "[.]R" + i; }).join("[,]")];
+      lists.push(comps("source", (e.pairs || []).map(function (p, i) { return { id: "L" + i, text: p.left }; })));
+      lists.push(comps("target", (e.pairs || []).map(function (p, i) { return { id: "R" + i, text: p.right }; })));
+    } else if (kind === "dragdrop") {
+      type = "matching";
+      patterns = [(e.items || []).map(function (it, i) { return "I" + i + "[.]Z" + it.zone; }).join("[,]")];
+      lists.push(comps("source", (e.items || []).map(function (it, i) { return { id: "I" + i, text: it.text }; })));
+      lists.push(comps("target", (e.zones || []).map(function (z, i) { return { id: "Z" + i, text: z }; })));
+    }
+    patterns = patterns.filter(function (p) { return p !== "" && p != null; });
+    return '      <interactionType>' + type + '</interactionType>\n' +
+      (patterns.length ? '      <correctResponsePatterns>\n' + patterns.map(function (p) {
+        return '        <correctResponsePattern>' + xmlEscape(p) + '</correctResponsePattern>\n';
+      }).join("") + '      </correctResponsePatterns>\n' : "") +
+      lists.join("");
+  }
+
   function questionActivities(course, lang) {
     var base = activityId(course), out = "";
     (course.slides || []).forEach(function (s) {
@@ -107,6 +146,7 @@
         out += '    <activity id="' + xmlEscape(base + "/question/" + e.id) + '" type="http://adlnet.gov/expapi/activities/cmi.interaction">\n' +
           '      <name lang="' + lang + '">' + name + '</name>\n' +
           '      <description lang="' + lang + '">' + name + '</description>\n' +
+          interactionXml(e, lang) +
           '    </activity>\n';
       });
     });
@@ -132,7 +172,7 @@
       '<tincan xmlns="http://projecttincan.com/tincan.xsd">\n' +
       '  <activities>\n' +
       '    <activity id="' + xmlEscape(activityId(course)) + '" type="http://adlnet.gov/expapi/activities/course">\n' +
-      '      <name>' + title + '</name>\n' +
+      '      <name lang="' + lang + '">' + title + '</name>\n' +
       '      <description lang="' + lang + '">' + title + '</description>\n' +
       '      <launch lang="' + lang + '">index.html</launch>\n' +
       '    </activity>\n' +
