@@ -10,7 +10,7 @@ Mosaic runs as a Mac app or in any browser. It has no accounts, no subscription,
 - **Or describe it.** Describe a course, or drop in a document, and AI drafts an editable course: objectives, content slides, a quiz and a practice role-play. Then you refine it on the canvas.
 - **Practice Mode.** Learners talk to an AI character (an upset customer, a phishing caller, an employee getting hard feedback) and get a pass or fail against your rubric. On the Mac, learners can speak their replies.
 - **Quizzes.** Single and multiple choice, true/false, fill in the blank, matching, and drag and drop. Choices shuffle for each learner.
-- **Export.** SCORM 1.2, SCORM 2004, xAPI (Tin Can), or a plain web build. Packages report completion, pass or fail, and score, and they resume where the learner left off.
+- **Export.** SCORM 1.2, SCORM 2004, xAPI (Tin Can), or a plain web build. Packages report completion, pass or fail, and score, and they resume where the learner left off. xAPI packages also send an "answered" statement for each question, with an activity ID that stays the same when you edit and re-export.
 - **Accessibility check.** Flags common problems before you export.
 
 ## Download

@@ -115,7 +115,7 @@ Do this for **SCORM 1.2** first, then repeat for **SCORM 2004**.
 ## Phase 6 — xAPI + Web (~10 min)
 1. **xAPI:** import `mosaic-scorm-test-xapi.zip` to SCORM Cloud the same way
    (SCORM Cloud has a built-in LRS). Launch + finish, then check the registration
-   /xAPI data shows statements (initialized, passed/failed, completed).
+   /xAPI data shows statements (initialized, one "answered" per question, passed/failed, completed).
 2. **Web (no LMS):** unzip `mosaic-scorm-test-web.zip`. Easiest way to view it:
    open Terminal in that folder and run `python3 -m http.server`, then visit
    http://localhost:8000 in a browser. (Opening index.html directly via file://

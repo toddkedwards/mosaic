@@ -82,6 +82,52 @@
     } catch (e) { /* offline / blocked — non-fatal */ }
   }
 
+  // One "answered" statement per question, so an LRS can report item by item.
+  // A question's activity ID is the course's ID plus the question's own ID,
+  // which is set when the question is made and kept across re-exports, so
+  // fixing a typo and publishing again still lines up with earlier answers.
+  // tincan.xml lists the same IDs (see scorm-export.js).
+  function questionActivityId(base, qid) { return base + "/question/" + qid; }
+  function langMap(text) {
+    var m = {}; m[(global.MOSAIC_COURSE && global.MOSAIC_COURSE.lang) || "en"] = String(text == null ? "" : text); return m;
+  }
+  function interaction(q, r) {
+    var kind = q.kind || "single", d = { type: "http://adlnet.gov/expapi/activities/cmi.interaction", name: langMap(q.prompt) }, resp = "";
+    if (kind === "truefalse") {
+      d.interactionType = "true-false";
+      d.correctResponsesPattern = [q.answerIndex === 0 ? "true" : "false"];
+      resp = r.selected === 0 ? "true" : r.selected === 1 ? "false" : "";
+    } else if (kind === "single" || kind === "multiple") {
+      d.interactionType = "choice";
+      d.choices = (q.choices || []).map(function (c, i) { return { id: String(i), description: langMap(c) }; });
+      var key = kind === "multiple" ? (q.answerIndices || []) : [q.answerIndex];
+      d.correctResponsesPattern = [key.join("[,]")];
+      var sel = kind === "multiple" ? (r.selected || []).slice().sort(function (a, b) { return a - b; }) : (r.selected == null ? [] : [r.selected]);
+      resp = sel.join("[,]");
+    } else if (kind === "fill") {
+      d.interactionType = "fill-in";
+      d.correctResponsesPattern = (q.answers || []).map(String);
+      resp = r.text || "";
+    } else if (kind === "matching") {
+      d.interactionType = "matching";
+      d.source = (q.pairs || []).map(function (p, i) { return { id: "L" + i, description: langMap(p.left) }; });
+      d.target = (q.pairs || []).map(function (p, i) { return { id: "R" + i, description: langMap(p.right) }; });
+      d.correctResponsesPattern = [(q.pairs || []).map(function (p, i) { return "L" + i + "[.]R" + i; }).join("[,]")];
+      var m = r.matches || {};
+      resp = Object.keys(m).filter(function (k) { return m[k] !== "" && m[k] != null; }).map(function (k) { return "L" + k + "[.]R" + m[k]; }).join("[,]");
+    } else if (kind === "dragdrop") {
+      d.interactionType = "matching";
+      d.source = (q.items || []).map(function (it, i) { return { id: "I" + i, description: langMap(it.text) }; });
+      d.target = (q.zones || []).map(function (z, i) { return { id: "Z" + i, description: langMap(z) }; });
+      d.correctResponsesPattern = [(q.items || []).map(function (it, i) { return "I" + i + "[.]Z" + it.zone; }).join("[,]")];
+      var p = r.placement || {};
+      resp = Object.keys(p).map(function (k) { return "I" + k + "[.]Z" + p[k]; }).join("[,]");
+    } else {
+      d.interactionType = "other";
+    }
+    return { definition: d, response: resp };
+  }
+
   var pending = { raw: null, min: 0, max: 100 };
 
   var Scorm = {
@@ -128,6 +174,23 @@
       } else if (mode === "12") {
         this.setValue("cmi.core.score.raw", raw); this.setValue("cmi.core.score.min", min); this.setValue("cmi.core.score.max", max);
       }
+    },
+
+    // Called once each time the learner submits a question. xAPI only; SCORM
+    // packages keep reporting the course score and status as before.
+    answer: function (q, r, correct) {
+      if (!connected || mode !== "xapi" || !q || !q.id) return false;
+      var it = interaction(q, r || {});
+      var st = {
+        actor: xapi.actor,
+        verb: { id: "http://adlnet.gov/expapi/verbs/answered", display: { "en-US": "answered" } },
+        object: { id: questionActivityId(xapi.activityId, q.id), objectType: "Activity", definition: it.definition },
+        result: { success: !!correct, response: it.response },
+        context: { contextActivities: { parent: [{ id: xapi.activityId, objectType: "Activity" }] } }
+      };
+      if (xapi.registration) st.context.registration = xapi.registration;
+      xSend(st);
+      return true;
     },
 
     // status: "passed" | "failed" | "completed" | "incomplete"

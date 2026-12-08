@@ -95,6 +95,24 @@
   // control it; otherwise a stable URN from the course id is used.
   function activityId(course) { return course.activityId || ("urn:mosaic:course:" + (course.id || slug(course.title))); }
 
+  // Each question is its own activity: the course ID plus the question's ID
+  // (made when the question is created, so it survives edits and re-exports).
+  // Must match questionActivityId in runtime/scorm.js.
+  function questionActivities(course, lang) {
+    var base = activityId(course), out = "";
+    (course.slides || []).forEach(function (s) {
+      (s.elements || []).forEach(function (e) {
+        if (e.type !== "question" || !e.id) return;
+        var name = xmlEscape(String(e.prompt || "Question").slice(0, 200));
+        out += '    <activity id="' + xmlEscape(base + "/question/" + e.id) + '" type="http://adlnet.gov/expapi/activities/cmi.interaction">\n' +
+          '      <name lang="' + lang + '">' + name + '</name>\n' +
+          '      <description lang="' + lang + '">' + name + '</description>\n' +
+          '    </activity>\n';
+      });
+    });
+    return out;
+  }
+
   function buildTincan(course) {
     var title = xmlEscape(course.title || "Mosaic Course"), lang = course.lang || "en";
     return '<?xml version="1.0" encoding="UTF-8"?>\n' +
@@ -105,6 +123,7 @@
       '      <description lang="' + lang + '">' + title + '</description>\n' +
       '      <launch lang="' + lang + '">index.html</launch>\n' +
       '    </activity>\n' +
+      questionActivities(course, lang) +
       '  </activities>\n' +
       '</tincan>\n';
   }

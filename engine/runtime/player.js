@@ -303,14 +303,14 @@
         each(node.querySelectorAll(".q__radio"), function (radio) {
           radio.addEventListener("change", function () {
             var r = { selected: parseInt(this.value, 10), graded: true };
-            responses[id] = r; showResult(node, q, r); announceResult(q, r); updateNav(); saveNow();
+            responses[id] = r; showResult(node, q, r); announceResult(q, r); reportAnswer(q, r); updateNav(); saveNow();
           });
         });
       } else {
         var check = node.querySelector(".q__check");
         if (check) check.addEventListener("click", function () {
           var r = readResponse(node, q); r.graded = true;
-          responses[id] = r; showResult(node, q, r); announceResult(q, r); updateNav(); saveNow();
+          responses[id] = r; showResult(node, q, r); announceResult(q, r); reportAnswer(q, r); updateNav(); saveNow();
         });
       }
     });
@@ -403,6 +403,9 @@
   }
 
   function announceResult(q, r) { live.textContent = isCorrect(q, r) ? "Correct." : "Incorrect."; }
+
+  // Send the answer to the LRS (xAPI packages only; a no-op otherwise).
+  function reportAnswer(q, r) { if (Scorm.answer) Scorm.answer(q, r, isCorrect(q, r)); }
 
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
