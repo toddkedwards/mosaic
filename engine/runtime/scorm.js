@@ -32,16 +32,38 @@
     return p(h) + ":" + p(m) + ":" + p(sec.toFixed(2));
   }
 
+  // Some LMSs, SCORM Cloud included, launch with the old Tin Can (0.9) actor:
+  // {"name":["Todd"],"mbox":["mailto:…"]} or account:[{accountName,
+  // accountServiceHomePage}]. An xAPI 1.0 LRS rejects any statement whose
+  // actor has arrays there, so every statement would be refused. Turn it into
+  // a 1.0 Agent: plain strings and exactly one identifier.
+  function first(v) { return Array.isArray(v) ? v[0] : v; }
+  function normalizeActor(a) {
+    if (!a || typeof a !== "object") return null;
+    var out = { objectType: "Agent" }, name = first(a.name);
+    if (name != null && name !== "") out.name = String(name);
+    var mbox = first(a.mbox), sha = first(a.mbox_sha1sum), openid = first(a.openid), acct = first(a.account);
+    if (mbox) out.mbox = /^mailto:/i.test(mbox) ? String(mbox) : "mailto:" + mbox;
+    else if (sha) out.mbox_sha1sum = String(sha);
+    else if (openid) out.openid = String(openid);
+    else if (acct && typeof acct === "object") {
+      var an = acct.name != null ? acct.name : acct.accountName, hp = acct.homePage || acct.accountServiceHomePage;
+      if (an == null || !hp) return null;
+      out.account = { name: String(an), homePage: String(hp) };
+    } else return null;
+    return out;
+  }
+
   function detect() {
     var wanted = global.MOSAIC_STANDARD || "scorm12";
     if (wanted === "xapi" || qp("endpoint")) {
       var ep = qp("endpoint");
       if (ep) {
         var actor = qp("actor");
-        try { actor = actor ? JSON.parse(actor) : null; } catch (e) { /* leave as string */ }
+        try { actor = actor ? JSON.parse(actor) : null; } catch (e) { actor = null; }
         xapi = {
           endpoint: ep.replace(/\/?$/, "/"), auth: qp("auth") || "",
-          actor: actor || { account: { name: "anonymous", homePage: global.location.origin || "mosaic" } },
+          actor: normalizeActor(actor) || { objectType: "Agent", account: { name: "anonymous", homePage: global.location.origin || "https://mosaic.invalid" } },
           registration: qp("registration") || null,
           activityId: qp("activity_id") || qp("activityId") || global.MOSAIC_ACTIVITY_ID || (global.location.href.split(/[?#]/)[0])
         };
@@ -74,11 +96,15 @@
   }
   function xSend(st) {
     try {
+      // keepalive lets the last statements (completed, passed) still go out
+      // when the learner closes the window right after finishing.
       global.fetch(xapi.endpoint + "statements", {
-        method: "POST",
+        method: "POST", keepalive: true,
         headers: { "Content-Type": "application/json", "X-Experience-API-Version": "1.0.3", "Authorization": xapi.auth },
         body: JSON.stringify(st)
-      }).catch(function () {});
+      }).then(function (res) {
+        if (!res.ok) res.text().then(function (t) { console.warn("[mosaic:xapi] LRS refused statement (" + res.status + "):", t.slice(0, 500)); }, function () {});
+      }).catch(function (e) { console.warn("[mosaic:xapi] could not reach the LRS:", e && e.message); });
     } catch (e) { /* offline / blocked — non-fatal */ }
   }
 
