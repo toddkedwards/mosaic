@@ -25,8 +25,19 @@
     return (s || "course").replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "course";
   }
 
+  // The manifest identifier is how an LMS tells "an update to this course" from
+  // "a different course". It used to come from the title, so renaming a course
+  // made the next upload look like a new course and learners lost their progress.
+  // Now it is fixed the first time the course is exported and saved with the
+  // course. Older courses pin their existing title-based ID, so courses already
+  // in an LMS keep updating in place.
+  function packageId(course) {
+    if (!course.packageId) course.packageId = "mosaic." + slug(course.title);
+    return course.packageId;
+  }
+
   function buildManifest(course) {
-    var id = "mosaic." + slug(course.title);
+    var id = xmlEscape(packageId(course));
     var title = xmlEscape(course.title || "Mosaic Course");
     return '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<manifest identifier="' + id + '" version="1.0"\n' +
@@ -63,7 +74,7 @@
   function runtimeFiles() { return ["index.html", "course-data.js", "config.js", "renderer.js", "ai.js", "interactions.js", "scorm.js", "player.js", "play.css"]; }
 
   function buildManifest2004(course) {
-    var id = "mosaic." + slug(course.title), title = xmlEscape(course.title || "Mosaic Course");
+    var id = xmlEscape(packageId(course)), title = xmlEscape(course.title || "Mosaic Course");
     var files = runtimeFiles().map(function (f) { return '      <file href="' + f + '"/>'; }).join("\n");
     return '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<manifest identifier="' + id + '" version="1.0"\n' +
@@ -263,6 +274,7 @@
 
   global.MosaicExport = {
     buildManifest: buildManifest,
+    packageId: packageId,
     buildBlob: buildBlob,
     exportScorm: exportScorm,
     suffix: function (s) { return SUFFIX[s || "scorm12"] || ""; },

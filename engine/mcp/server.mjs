@@ -344,6 +344,7 @@ const TOOLS = [
       const { file, course } = load(a.path);
       let dir = a.out_dir ? (a.out_dir.startsWith("~") ? path.join(os.homedir(), a.out_dir.slice(1)) : path.resolve(a.out_dir)) : path.dirname(file);
       fs.mkdirSync(dir, { recursive: true });
+      if (!course.packageId) { Export.packageId(course); save(file, course); } // pin the LMS ID so re-exports update in place
       const blob = await Export.buildBlob(course, a.format);
       const out = path.join(dir, Export.slug(course.title) + Export.suffix(a.format) + ".zip");
       fs.writeFileSync(out, Buffer.from(await blob.arrayBuffer()));

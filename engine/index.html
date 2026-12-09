@@ -276,6 +276,7 @@
       }
       function doExport(standard) {
         if (native()) { window.MosaicNative.requestScormExport(standard); return; }
+        MosaicExport.packageId(editor.course); // pin the LMS ID before saving
         editor.save();
         MosaicExport.exportScorm(editor.course, standard).catch(function (err) { alert("Export failed: " + err.message); });
       }
@@ -576,6 +577,7 @@
         // Export: build the package, hand the bytes to native to save via a panel.
         requestScormExport: function (standard) {
           standard = standard || "scorm12";
+          MosaicExport.packageId(editor.course); // pin the LMS ID before saving
           editor.save();
           MosaicExport.buildBlob(editor.course, standard)
             .then(function (blob) { return blob.arrayBuffer(); })

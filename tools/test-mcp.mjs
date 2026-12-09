@@ -57,6 +57,20 @@ for (const f of ["scorm12", "scorm2004", "xapi", "web"]) {
   assert.match(r, /^Exported .*\.zip/);
   assert.ok(fs.statSync(r.match(/^Exported (.*\.zip)/)[1]).size > 50000);
 }
+// The LMS ID is pinned on first export, so renaming the course still updates it in place.
+const manifestId = (zip) => fs.readFileSync(zip, "latin1").match(/<manifest identifier="([^"]+)"/)[1];
+const pinned = JSON.parse(fs.readFileSync(path, "utf8")).packageId;
+assert.ok(pinned && pinned.startsWith("mosaic."), "packageId saved with the course");
+const first = (await tool("export_course", { path, format: "scorm12", out_dir: SP + "/mcptest/v1" })).match(/^Exported (.*\.zip)/)[1];
+const renamed = JSON.parse(fs.readFileSync(path, "utf8")); renamed.title = "A Completely New Title"; fs.writeFileSync(path, JSON.stringify(renamed));
+const second = (await tool("export_course", { path, format: "scorm2004", out_dir: SP + "/mcptest/v2" })).match(/^Exported (.*\.zip)/)[1];
+assert.equal(manifestId(first), pinned);
+assert.equal(manifestId(second), pinned, "renaming must not change the LMS ID");
+// An older course with no saved ID keeps the title-based ID it always had.
+const old = JSON.parse(fs.readFileSync(path, "utf8")); delete old.packageId; old.title = "Customer Complaints 101"; fs.writeFileSync(path, JSON.stringify(old));
+const third = (await tool("export_course", { path, format: "scorm12", out_dir: SP + "/mcptest/v3" })).match(/^Exported (.*\.zip)/)[1];
+assert.equal(manifestId(third), "mosaic.customer-complaints-101");
+assert.equal(JSON.parse(fs.readFileSync(path, "utf8")).packageId, "mosaic.customer-complaints-101");
 srv.kill();
 fs.rmSync(SP, { recursive: true, force: true });
 console.log("MCP server: all checks passed");
