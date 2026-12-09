@@ -48,6 +48,13 @@
   /** Minimum AA ratio for an element's text. */
   function aaThreshold(el) { return isLargeText(el) ? 3.0 : 4.5; }
 
+  // Objectives should name something a learner does that you can see or measure.
+  // These verbs name a state of mind instead, so nothing can check them.
+  var VAGUE_VERB = /^(understand|know|learn|be aware|become aware|be familiar|become familiar|appreciate|grasp|realize|believe|recognize the importance|gain an understanding|have an understanding|be able to understand)\b/i;
+  var STEM = /^(by the end( of (this|the) (course|module|lesson|training))?,?\s*)?(you|learners?|students?|participants?)?\s*(will|should)?\s*(be able to\s*)?/i;
+  // Answer choices that let a learner pass without knowing the content.
+  var GIVEAWAY_CHOICE = /^(all|none|both|neither) of the (above|these|options)\.?$/i;
+
   // Button labels that don't say what happens (WCAG 2.4.6 / 2.4.9).
   var VAGUE_LABEL = /^(click|click here|here|button|link|more|read more|learn more|go|ok|this|tap here|press here)[.!]?$/i;
 
@@ -118,11 +125,38 @@
               add(i, name, el.id, "error", "Question has no valid correct answer marked.");
             }
           }
+          // Question quality: the rules the AI follows, applied to hand-written questions too.
+          if (qkind === "single" || qkind === "multiple") {
+            var ch = (el.choices || []).map(function (c) { return String(c || "").trim(); }).filter(Boolean);
+            if (ch.some(function (c) { return GIVEAWAY_CHOICE.test(c); })) {
+              add(i, name, el.id, "warn", "Avoid “all of the above” / “none of the above”. Learners can pick it by spotting two right answers, without knowing the rest.");
+            }
+            if (qkind === "single" && ch.length >= 3 && el.answerIndex != null && el.choices[el.answerIndex]) {
+              var right = String(el.choices[el.answerIndex]).trim().length;
+              var others = ch.filter(function (c, k) { return c !== String(el.choices[el.answerIndex]).trim(); }).map(function (c) { return c.length; });
+              var longestOther = Math.max.apply(null, others);
+              if (others.length && right > longestOther + 20 && right > longestOther * 1.5) {
+                add(i, name, el.id, "warn", "The right answer is much longer than the others, so it stands out. Make the choices about the same length.");
+              }
+            }
+          }
+          if (!String(el.feedbackCorrect || "").trim() && !String(el.feedbackIncorrect || "").trim()) {
+            add(i, name, el.id, "warn", "Question has no feedback. Learners only see “Correct” or “Not quite”. Say why, so a wrong answer still teaches.");
+          } else if (!String(el.feedbackIncorrect || "").trim()) {
+            add(i, name, el.id, "warn", "Question has no feedback for a wrong answer. That's when learners need it most.");
+          }
           // Alignment: once a course has objectives, every question should say
           // which one it measures (Properties ▸ Tests objective).
           if (objectives.length) {
             if (!el.objectiveId) add(i, name, el.id, "warn", "Question isn't linked to an objective.");
             else if (!objById[el.objectiveId]) add(i, name, el.id, "warn", "Question is linked to an objective that was removed.");
+            else tested[el.objectiveId] = true;
+          }
+        } else if (el.type === "roleplay") {
+          if (!String(el.rubric || "").trim()) add(i, name, el.id, "error", "Practice has no grading rubric, so it can't be scored.");
+          if (objectives.length) {
+            if (!el.objectiveId) add(i, name, el.id, "warn", "Practice isn't linked to an objective. Link it in Properties ▸ Tests objective so it counts in reports.");
+            else if (!objById[el.objectiveId]) add(i, name, el.id, "warn", "Practice is linked to an objective that was removed.");
             else tested[el.objectiveId] = true;
           }
         } else if (el.type === "audio") {
@@ -143,11 +177,17 @@
 
     // Objectives nothing tests, and courses with questions but no objectives.
     var nQuestions = 0;
-    course.slides.forEach(function (s) { (s.elements || []).forEach(function (e) { if (e.type === "question") nQuestions++; }); });
+    course.slides.forEach(function (s) { (s.elements || []).forEach(function (e) { if (e.type === "question" || e.type === "roleplay") nQuestions++; }); });
     objectives.forEach(function (o, n) {
       var label = "Objective " + (n + 1);
-      if (!o.text || !String(o.text).trim()) add(-1, null, null, "warn", label + " is empty.");
-      else if (nQuestions && !tested[o.id]) add(-1, null, null, "warn", label + " has no question testing it: “" + String(o.text).slice(0, 48) + "”");
+      var txt = String(o.text || "").trim();
+      if (!txt) { add(-1, null, null, "warn", label + " is empty."); return; }
+      var lead = txt.replace(STEM, "");
+      var verb = (lead.match(VAGUE_VERB) || [])[0];
+      if (verb) {
+        add(-1, null, null, "warn", label + " starts with “" + verb.toLowerCase() + "”, which you can't observe or measure. Start with what the learner does, like Identify, Explain, Choose or Respond: “" + txt.slice(0, 48) + "”");
+      }
+      if (nQuestions && !tested[o.id]) add(-1, null, null, "warn", label + " has no question or practice testing it: “" + txt.slice(0, 48) + "”");
     });
     if (nQuestions && !objectives.length) {
       add(-1, null, null, "warn", "Course has questions but no learning objectives. Add them in Course Settings to check that each one is tested.");

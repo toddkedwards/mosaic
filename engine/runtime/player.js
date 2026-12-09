@@ -34,6 +34,7 @@
 
   // Question state (survives navigation)
   var responses = {};
+  var practice = {}; // roleplay id -> passed (true/false), for objective reports
   var qById = {};
   course.slides.forEach(function (s) {
     s.elements.forEach(function (e) { if (e.type === "question") qById[e.id] = e; });
@@ -54,7 +55,7 @@
   }
 
   function saveNow() {
-    if (!finished && Scorm.saveProgress) { var sl = currentSlide(); Scorm.saveProgress((sl && sl.id) || String(index), { r: responses }); }
+    if (!finished && Scorm.saveProgress) { var sl = currentSlide(); Scorm.saveProgress((sl && sl.id) || String(index), { r: responses, p: practice }); }
   }
   function isLast() { return index === course.slides.length - 1; }
   function currentSlide() { return course.slides[index]; }
@@ -85,7 +86,7 @@
     nextBtn.setAttribute("aria-label", isLast() ? "Finish course" : "Next slide");
     var label = (slide.name || "Slide " + (index + 1)) + " — slide " + (index + 1) + " of " + course.slides.length;
     progress.textContent = "Slide " + (index + 1) + " of " + course.slides.length;
-    if (!finished && Scorm.saveProgress) Scorm.saveProgress(slide.id || String(index), { r: responses });
+    if (!finished && Scorm.saveProgress) Scorm.saveProgress(slide.id || String(index), { r: responses, p: practice });
     wrap.setAttribute("aria-label", label);
 
     wireQuestions();
@@ -95,6 +96,11 @@
       if (!pb.vars) pb.vars = MosaicInteractions.initVars(course); // persist across slides
       MosaicInteractions.activate(stage, slide, {
         vars: pb.vars,
+        onPracticeResult: function (el, passed) {
+          practice[el.id] = passed;
+          if (Scorm.reportObjectives && (course.objectives || []).length) Scorm.reportObjectives(objectiveSummary());
+          saveNow();
+        },
         onNavigate: function (action, slideIdx) {
           if (action === "next") { if (isLast()) finish(); else { index++; render(); } }
           else if (action === "prev") { if (index > 0) { index--; render(); } }
@@ -443,9 +449,13 @@
     (course.objectives || []).forEach(function (o) { byId[o.id] = { id: o.id, text: o.text, correct: 0, answered: 0, total: 0 }; });
     course.slides.forEach(function (s) {
       s.elements.forEach(function (e) {
-        var o = e.type === "question" && e.objectiveId && byId[e.objectiveId];
+        var o = (e.type === "question" || e.type === "roleplay") && e.objectiveId && byId[e.objectiveId];
         if (!o) return;
         o.total++;
+        if (e.type === "roleplay") {
+          if (practice[e.id] != null) { o.answered++; if (practice[e.id]) o.correct++; }
+          return;
+        }
         var r = responses[e.id];
         if (r && r.graded) { o.answered++; if (isCorrect(e, r)) o.correct++; }
       });
@@ -574,6 +584,7 @@
     var at = saved.location ? resolveSlide(saved.location) : -1;
     if (at >= 0) index = at;
     if (saved.data && saved.data.r) responses = saved.data.r;
+    if (saved.data && saved.data.p) practice = saved.data.p;
   }
   render();
 })(window);

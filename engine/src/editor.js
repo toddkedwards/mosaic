@@ -1581,6 +1581,24 @@
       rpArea("Opening line (AI speaks first)", "opening", "");
       rpArea("Grading rubric", "rubric", "PASS if… otherwise FAIL.");
 
+      // Which course objective this practice measures, like a question's.
+      var rpObjs = self.course.objectives || [];
+      var rpObj = document.createElement("select");
+      rpObj.id = "insp-rp-objective";
+      var rpNone = document.createElement("option"); rpNone.value = "";
+      rpNone.textContent = rpObjs.length ? "None" : "Add objectives in Course Settings";
+      rpObj.appendChild(rpNone);
+      rpObjs.forEach(function (o, i) {
+        var op = document.createElement("option"); op.value = o.id;
+        var t = (o.text || "").trim() || "(empty)";
+        op.textContent = (i + 1) + ". " + (t.length > 48 ? t.slice(0, 47) + "…" : t);
+        if (el.objectiveId === o.id) op.selected = true;
+        rpObj.appendChild(op);
+      });
+      rpObj.disabled = !rpObjs.length;
+      rpObj.addEventListener("change", function () { self.setField("objectiveId", this.value || null, true); });
+      field("Tests objective", rpObj);
+
       // Pass/fail variable — reuses the course's variables so the result can drive
       // triggers (show a certificate, branch, etc.).
       var vlist = (self.course.variables || []).filter(function (v) { return v.type === "boolean"; });
@@ -1836,11 +1854,11 @@
       field("Tests objective", objSel);
 
       var fbC = document.createElement("input");
-      fbC.type = "text"; fbC.value = el.feedbackCorrect || ""; fbC.placeholder = "Shown when correct (optional)";
+      fbC.type = "text"; fbC.value = el.feedbackCorrect || ""; fbC.placeholder = "Why the right answer is right";
       fbC.addEventListener("input", function () { el.feedbackCorrect = this.value; self.save(); });
       field("Feedback — correct", fbC);
       var fbI = document.createElement("input");
-      fbI.type = "text"; fbI.value = el.feedbackIncorrect || ""; fbI.placeholder = "Shown when incorrect (optional)";
+      fbI.type = "text"; fbI.value = el.feedbackIncorrect || ""; fbI.placeholder = "What to look for, or why the wrong answer fails";
       fbI.addEventListener("input", function () { el.feedbackIncorrect = this.value; self.save(); });
       field("Feedback — incorrect", fbI);
 
@@ -3206,6 +3224,8 @@
       var o = { kind: q.kind || "single", prompt: q.prompt || "Question?", x: 120, y: 92, w: 720, h: 340 };
       var oi = typeof q.objective === "number" ? q.objective : parseInt(q.objective, 10);
       if (objectives[oi]) o.objectiveId = objectives[oi].id;
+      if (q.feedbackCorrect) o.feedbackCorrect = String(q.feedbackCorrect).trim();
+      if (q.feedbackIncorrect) o.feedbackIncorrect = String(q.feedbackIncorrect).trim();
       if (o.kind === "multiple") { o.choices = q.choices || ["A", "B"]; o.answerIndices = Array.isArray(q.answer) ? q.answer : [q.answer || 0]; }
       else if (o.kind === "truefalse") { o.answerIndex = (typeof q.answer === "number") ? q.answer : 0; }
       else { o.choices = q.choices || ["A", "B"]; o.answerIndex = (typeof q.answer === "number") ? q.answer : 0; }
@@ -3219,6 +3239,8 @@
       vars.push({ name: "passed", type: "boolean", value: false });
       var rp = Model.makeElement("roleplay", { x: 60, y: 150, w: 560, h: 330, passVar: "passed", title: p.title || "Practice",
         persona: p.persona || "", scenario: p.scenario || "", objective: p.objective || "", rubric: p.rubric || "", opening: p.opening || "" });
+      var pti = typeof p.tests === "number" ? p.tests : parseInt(p.tests, 10);
+      if (objectives[pti]) rp.objectiveId = objectives[pti].id;
       var okR = Model.makeElement("rect", { x: 648, y: 150, w: 252, h: 150, fill: "#e7f7ee", radius: 14 }); okR.hidden = true;
       var okT = Model.makeElement("text", { text: "✓ Nicely done — you applied it well.", x: 668, y: 170, w: 212, h: 120, fontSize: 16, bold: true, color: "#177245" }); okT.hidden = true;
       var noR = Model.makeElement("rect", { x: 648, y: 150, w: 252, h: 150, fill: "#fde8e6", radius: 14 }); noR.hidden = true;
@@ -3287,7 +3309,11 @@
     wrap.appendChild(srcRow);
     this._genSourceLabel = function (src) {
       srcLabel.textContent = src
-        ? src.name + " (" + (src.text.length < 1000 ? src.text.length + " chars" : Math.round(src.text.length / 1000) + "k chars") + ")"
+        ? src.name + " (" + (src.text.length < 1000 ? src.text.length + " chars" : Math.round(src.text.length / 1000) + "k chars") + ")" +
+          (global.MosaicAI && global.MosaicAI.SOURCE_CHAR_CAP && src.text.length > global.MosaicAI.SOURCE_CHAR_CAP
+            ? ". It's long, so the AI reads only the first " + Math.round(global.MosaicAI.SOURCE_CHAR_CAP / 1000) + "k characters (about " +
+              Math.round(global.MosaicAI.SOURCE_CHAR_CAP / 2000) + " pages). Add the most important part, or split it."
+            : "")
         : "Optional — the course is designed from it.";
       srcClear.style.display = src ? "" : "none";
     };

@@ -239,6 +239,7 @@
       rubric: opts.rubric != null ? opts.rubric : "PASS if the learner refuses to share credentials AND names at least two phishing red flags (urgency, suspicious link, identity not verified). Otherwise FAIL.",
       opening: opts.opening != null ? opts.opening : "Hi! Dave from IT here. We flagged unusual activity on your account — I just need you to confirm your password so I can stop it from locking. Can you send it over?",
       passVar: opts.passVar || "",   // course variable (boolean) set on completion
+      objectiveId: opts.objectiveId || null, // course objective this practice measures (reports + Course check)
       maxTurns: opts.maxTurns != null ? opts.maxTurns : 8,
       accent: opts.accent || "#3b6ef5",
       fontFamily: opts.fontFamily || "system"

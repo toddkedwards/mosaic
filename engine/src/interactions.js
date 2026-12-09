@@ -307,6 +307,7 @@
             speakOut((res.pass ? "Passed. " : "Not yet. ") + (res.feedback || "")); // spoken verdict in voice mode
             // Set the configured course variable, refresh {tokens}, fire complete triggers.
             if (el.passVar) { vars[el.passVar] = !!res.pass; refreshTokens(); }
+            if (opts.onPracticeResult) opts.onPracticeResult(el, !!res.pass); // player: objective reports
             (el.triggers || []).filter(function (t) { return t.event === "complete"; }).forEach(runTrigger);
           }
           global.MosaicAI.chat({ mode: "grade", system: gradeSystem, messages: convo }).then(function (out) {
