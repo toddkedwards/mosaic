@@ -341,5 +341,5 @@
       .then(function (text) { return parseSpec(text); });
   }
 
-  global.MosaicAI = { chat: chat, generateSpec: generateSpec, SOURCE_CHAR_CAP: SOURCE_CHAR_CAP, usingMock: usingMock, verifyKey: verifyKey, verifyLocal: verifyLocal, localAI: localAI, activeLabel: activeLabel, MODEL: MODEL };
+  global.MosaicAI = { chat: chat, generateSpec: generateSpec, specSystemPrompt: specSystemPrompt, SOURCE_CHAR_CAP: SOURCE_CHAR_CAP, usingMock: usingMock, verifyKey: verifyKey, verifyLocal: verifyLocal, localAI: localAI, activeLabel: activeLabel, MODEL: MODEL };
 })(window);

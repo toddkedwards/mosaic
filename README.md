@@ -14,7 +14,8 @@ Mosaic is part of [Pedagrade](https://pedagrade.com), tools for instructional de
 - **Quizzes.** Single and multiple choice, true/false, fill in the blank, matching, and drag and drop. Choices shuffle for each learner.
 - **Objectives.** List the course's learning objectives and link each question to the one it tests. AI-drafted courses come with this filled in.
 - **Export.** SCORM 1.2, SCORM 2004, xAPI (Tin Can), or a plain web build. Packages report completion, pass or fail, and score, and they resume where the learner left off. Each answer is reported too: SCORM packages record it as an interaction, and xAPI packages send an "answered" statement, both naming the objective it tests. SCORM packages also report a score for each objective. Question IDs stay the same when you edit and re-export, so reports keep lining up.
-- **Course check.** Before you export, it flags accessibility problems (contrast, missing alt text, headings, narration or video with no transcript, vague button labels) and objectives with no question testing them.
+- **Use it from Claude.** Mosaic includes an MCP server, so Claude or any AI app that supports MCP can build, check, edit and export courses for you. The AI writes the content; Mosaic lays it out and runs the Course check. See [Use Mosaic from Claude](engine/mcp/README.md).
+- **Course check.** Before you export, it flags instructional design problems (objectives you can't measure, objectives nothing tests, questions with no feedback, "all of the above", a right answer that gives itself away) and accessibility problems (contrast, missing alt text, headings, narration or video with no transcript, vague button labels).
 - **Transcripts.** Add a transcript to narration or video, and learners can open it under the slide. Narration made from a script uses the script.
 - **Auto-save.** Once a course is opened from or saved to a `.mosaic` file, every change is written back to that file. This works in the Mac app and in Chrome or Edge.
 
@@ -66,13 +67,14 @@ A published course can also use AI for its Practice role-plays. Edit `config.js`
 | `engine/` | The whole editor and player: plain HTML, CSS and JavaScript, no framework and no build step |
 | `engine/src/` | Editor, renderer, course model, AI, exporter, accessibility check |
 | `engine/runtime/` | The player and LMS adapter that ship inside every exported package |
+| `engine/mcp/` | The MCP server that lets Claude and other AI apps build and export courses |
 | `app/` | The native macOS shell (SwiftUI and WKWebView) around the same engine |
 | `demos/` | Sample courses to open and export |
 | `examples/` | Course content and images for practicing a build from scratch |
-| `tools/` | Command-line package builders for testing |
+| `tools/` | Command-line package builders, and `test-mcp.mjs` for the MCP server |
 | `docs/` | Testing guides |
 
-The canvas you edit, the preview, and the exported course all use the same renderer, so what you build is exactly what learners see.
+The canvas you edit, the preview, and the exported course all use the same renderer, so what you build is exactly what learners see. The MCP server loads the same engine files, so a course built from Claude matches one built in the app.
 
 ## Ideas to build
 
